@@ -48,19 +48,77 @@ Three files, one per stage:
    (`--gdd-base`, default 5 °C), dry-day count, longest dry spell, and the
    ongoing dry streak.
 
-3. **`sentences.py`** — the ad-lib layer. Each fact is a selector that looks
-   at one aspect (rain, the most extreme recent calendar month, soil,
-   atmospheric demand, dry spells, warmth, the short-window divergence, the
-   twelve-month context, a water × warmth growth verdict) and either stays
-   silent or emits one sentence picked from a few equivalent phrasings. Selection criteria are percentile bands: beyond the
-   10th/90th percentile earns strong wording, beyond the 25th/75th mild
-   wording, 40–60 is declared unremarkable. A "driest since Y" only gets the
-   strong phrasing when Y is ≥ 5 years back or an outright record — "driest
-   since last year" is technically true and rhetorically nothing.
+3. **`sentences.py`** — the ad-lib layer: nine independent checks, each of
+   which looks at one aspect and either stays silent or emits one sentence
+   picked from a few equivalent phrasings. See the next section.
 
 `--seed` fixes the phrasing RNG (the *facts* never depend on it), `--json`
 emits the numbers instead of prose, `--max-facts` caps the sentence count,
 `--refresh` refetches the whole record.
+
+## How the sentences are chosen
+
+There is no single decision tree. `compose()` runs nine independent checks in
+a fixed order; each returns one sentence or nothing, and the output is the
+first `--max-facts` (default 5) that spoke.
+
+Every check reads the same kind of number: the **percentile** of this year's
+value among the same calendar window in every other year of the record (10
+means only about 10% of other years were lower). Three bands are used
+throughout:
+
+| Band   | Percentile     |
+|--------|----------------|
+| strong | ≤ 10 or ≥ 90   |
+| mild   | ≤ 25 or ≥ 75   |
+| normal | in between     |
+
+The analysis also keeps the most recent year that was at least as low (or as
+high) — that is the Y in "driest since Y"; no such year means an outright
+record. The "since Y" wording is only used when Y is at least 5 years back or
+the value is a record. Otherwise the sentence falls back to plain wording
+("notably dry"): "driest since last year" is technically true and
+rhetorically nothing.
+
+The checks, in priority order:
+
+| # | Check          | Looks at                                             | Speaks when |
+|---|----------------|------------------------------------------------------|-------------|
+| 1 | Rain           | rain in the main window (`--weeks`, default 8)       | always; wording depends on the band |
+| 2 | Month          | rain in the running month and the two before it      | a month is in the strong band; the most extreme one is named |
+| 3 | Twelve months  | rain over the last 365 days                          | strong band only |
+| 4 | Soil           | 0–7 cm soil moisture in the main window              | mild band or beyond |
+| 5 | Dry spell      | consecutive days under 1 mm                          | ongoing streak ≥ 10 days, else a past spell ≥ 14 days inside the window |
+| 6 | Demand         | water balance (rain − ET0) in the main window        | balance is negative and percentile ≤ 25 |
+| 7 | Warmth         | growing degree days in the main window               | mild band or beyond |
+| 8 | Divergence     | rain percentile, last two weeks vs the main window   | the two differ by ≥ 40 percentile points |
+| 9 | Growth verdict | water balance × growing degree days                  | both are outside the normal band (dry/wet × cool/warm) |
+
+Rain is the only check with a small tree of its own, evaluated top to bottom:
+
+1. percentile ≤ 10 and the "since" year qualifies → "the driest … since Y"
+2. percentile ≥ 90 and the "since" year qualifies → "the wettest … since Y"
+3. percentile ≤ 25 → "on the dry side"
+4. percentile ≥ 75 → "wetter than most years"
+5. otherwise → "unremarkable for the season"
+
+Once a check decides to speak, it picks one of two or three equivalent
+phrasings at random. `--seed` fixes that pick; it never changes which checks
+fire or any number in them.
+
+Consequences worth knowing when reading the output:
+
+- **The cap is by position, not importance.** If six checks fire, the sixth is
+  dropped even if it is the most striking; warmth, divergence and the growth
+  verdict are the ones most likely to be cut. Raise `--max-facts` to see all.
+- **Checks do not know about each other.** Nothing reconciles "rain was wet"
+  with "soil is low"; the two can appear side by side.
+- **Only rain reports "normal".** Every other check stays silent when its
+  value is unremarkable, so a missing soil sentence means soil is mid-range,
+  not that the data is missing.
+
+The thresholds are constants at the top of `sentences.py` (`PCT_STRONG`,
+`PCT_MILD`, `DRY_STREAK_MIN`, `DRY_SPELL_MIN`, `DIVERGE_PCT`).
 
 ## Caveats
 

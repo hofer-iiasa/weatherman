@@ -64,6 +64,16 @@ def _request(url: str, params: dict) -> dict:
         try:
             resp = requests.get(url, params=params, timeout=TIMEOUT)
             if resp.status_code == 429:
+                try:
+                    reason = resp.json().get("reason", "")
+                except ValueError:
+                    reason = ""
+                # Only the per-minute limit clears within a retry; the hourly
+                # and daily ones do not, and giving up silently would cache a
+                # record with no history in it.
+                if "inutely" not in reason or attempt == RETRIES - 1:
+                    fail(f"Open-Meteo rate limit: {reason or 'too many requests'} "
+                         f"Nothing was cached; run again later.")
                 wait = 30 * (attempt + 1)
                 print(f"  rate-limited; waiting {wait}s", file=sys.stderr)
                 time.sleep(wait)
@@ -81,6 +91,7 @@ def _request(url: str, params: dict) -> dict:
             if attempt == RETRIES - 1:
                 fail(f"request failed after {RETRIES} attempts: {exc}")
             time.sleep(5 * (attempt + 1))
+    fail(f"no usable response from {url}")
     return {}
 
 
