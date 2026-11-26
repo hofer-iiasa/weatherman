@@ -2,14 +2,19 @@
 Fetch and cache daily weather for a single point.
 
 Not run directly — `weatherman.py` calls `load_point()`. The cache lives at
-data/weatherman/<lat>_<lon>_daily.csv, one row per day since --since.
+data/weatherman/<lat>_<lon>_era5_daily.csv, one row per day since --since.
 
 Two Open-Meteo endpoints are combined:
 
-  archive   ERA5 reanalysis (~5 km grid), 1940 to roughly a week ago. This is
+  archive   ERA5 reanalysis (~25 km grid), 1940 to roughly a week ago. This is
             the historic record and never changes once final, so it is cached
             permanently; only the last REFRESH_TAIL days (preliminary ERA5T,
-            still subject to revision) are refetched.
+            still subject to revision) are refetched. The model is pinned
+            (MODEL): left to its default, the archive serves ERA5/ERA5-Land
+            up to 2016 and ECMWF IFS from 2017, and the two disagree on
+            level (topsoil moisture steps down, alpine rain runs 15-30%
+            lower), so every recent year would rank as record-dry against a
+            history from another model.
   forecast  with past_days, to cover the gap between the end of the archive
             and yesterday. These rows are marked source=forecast and replaced
             by archive rows as those become available. Soil moisture has no
@@ -39,6 +44,7 @@ DAILY = [
     "soil_moisture_0_to_7cm_mean",
     "temperature_2m_mean",
 ]
+MODEL = "era5"         # one model for the whole record — see the docstring
 REFRESH_TAIL = 10      # days of recent archive refetched every run (ERA5T revisions)
 TIMEOUT = 120
 RETRIES = 3
@@ -50,7 +56,7 @@ def fail(msg: str) -> None:
 
 
 def cache_path(lat: float, lon: float) -> Path:
-    return CACHE_DIR / f"{lat:.4f}_{lon:.4f}_daily.csv"
+    return CACHE_DIR / f"{lat:.4f}_{lon:.4f}_{MODEL}_daily.csv"
 
 
 def _request(url: str, params: dict) -> dict:
@@ -92,7 +98,7 @@ def _fetch_archive(lat: float, lon: float, start: date, end: date) -> pd.DataFra
     payload = _request(ARCHIVE_API, {
         "latitude": lat, "longitude": lon,
         "start_date": start.isoformat(), "end_date": end.isoformat(),
-        "daily": ",".join(DAILY), "timezone": "auto",
+        "daily": ",".join(DAILY), "timezone": "auto", "models": MODEL,
     })
     df = _daily_frame(payload, DAILY)
     # The archive pads the request out to `end` with all-NaN rows past its

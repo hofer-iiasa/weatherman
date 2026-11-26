@@ -15,7 +15,7 @@ grassland lens.
         36 years had the ground this dry.
 
 First run for a point: two HTTP requests, a few seconds. After that the record
-is cached under `data/weatherman/<lat>_<lon>_daily.csv` and re-runs on the same
+is cached under `data/weatherman/<lat>_<lon>_era5_daily.csv` and re-runs on the same
 day are fully offline; on later days only the trailing days are topped up.
 
 ## How it works
@@ -64,9 +64,15 @@ emits the numbers instead of prose, `--max-facts` caps the sentence count,
 
 ## Caveats
 
-- The archive is ERA5-based reanalysis on roughly a 5 km grid — sound for
+- The archive is ERA5 reanalysis on roughly a 25 km grid — sound for
   comparing one location across time, useless for separating neighbouring
-  fields, which share a cell (measured in `src/weather/fetch_weather.py`).
+  fields, which share a cell, and smoothed in the mountains (a valley floor
+  gets its cell's average rain and temperature).
+- The model is pinned to ERA5 (`MODEL` in `fetch.py`) on purpose. Open-Meteo's
+  default "best match" is finer but stitches ERA5/ERA5-Land (to 2016) onto
+  ECMWF IFS (2017 on), and the two differ in level: topsoil moisture steps
+  down at the join and alpine rain runs 15-30% lower, which made nearly every
+  point report record-dry soil regardless of rain.
 - The last few days come from the forecast endpoint: temperature mean is
   reconstructed as (max+min)/2 there, and daily soil moisture is unavailable,
   so the newest days carry it as NaN and the soil average leans on the rest
