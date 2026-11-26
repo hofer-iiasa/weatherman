@@ -5,7 +5,7 @@ Weatherman — say something true about the recent weather at a point.
     python weatherman.py 47.27 11.39 --weeks 6 --seed 1
     python weatherman.py 47.27 11.39 --json
 
-Fetches (and caches, under data/weatherman/) the daily ERA5 record for the
+Fetches (and caches, under data/) the daily ERA5 record for the
 point back to --since, compares the trailing windows (two weeks, --weeks
 weeks, twelve months) against the same calendar windows in every other year,
 and prints a handful of plain-language facts: "driest eight weeks since

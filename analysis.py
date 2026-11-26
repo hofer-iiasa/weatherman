@@ -7,8 +7,7 @@ The unit of comparison is a trailing window (14 days, N weeks, 365 days)
 ending on the last day with data, compared against the SAME calendar window
 in every other year of the record. That season-matching matters: every
 November is wetter than every July, so comparing against the whole record
-would mostly re-derive the calendar (see src/weather/post_cut_anomalies.py,
-which this mirrors). "Driest since 2018" here always means "driest
+would mostly re-derive the calendar. "Driest since 2018" here always means "driest
 mid-Sep-to-late-Nov since 2018", not driest window ever.
 
 Metrics are the grass-growth set: rainfall, reference evapotranspiration

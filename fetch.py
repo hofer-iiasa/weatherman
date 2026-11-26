@@ -2,7 +2,7 @@
 Fetch and cache daily weather for a single point.
 
 Not run directly — `weatherman.py` calls `load_point()`. The cache lives at
-data/weatherman/<lat>_<lon>_era5_daily.csv, one row per day since --since.
+data/<lat>_<lon>_era5_daily.csv, one row per day since --since.
 
 Two Open-Meteo endpoints are combined:
 
@@ -32,8 +32,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-BASE = Path(__file__).parents[2] / "data"
-CACHE_DIR = BASE / "weatherman"
+CACHE_DIR = Path(__file__).parent / "data"
 
 ARCHIVE_API = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_API = "https://api.open-meteo.com/v1/forecast"

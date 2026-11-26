@@ -3,27 +3,37 @@
 Say something true, in words, about the recent weather at a point — through a
 grassland lens.
 
-    python weatherman.py 47.27 11.39
+    uv sync
+    uv run python weatherman.py 48.21 16.37
 
-    47.2700, 11.3900 — last 8 weeks to 2026-11-24, measured against 1990-2026
+    48.2100, 16.3700 — last 8 weeks to 2026-11-25, measured against 1990-2026
 
-      * On the dry side: 136 mm of rain over the last 8 weeks, when about
-        188 mm would be usual — drier than roughly three years in four.
+      * On the dry side: 62 mm of rain over the last 8 weeks, when about
+        83 mm would be usual — drier than roughly three years in four.
       * Zooming out, the past twelve months have been the driest in the whole
-        record (back to 1991) — 950 mm of rain against a typical 1568 mm a year.
-      * Topsoil moisture is low for this time of year — only 1 of the last
-        36 years had the ground this dry.
+        record (back to 1990) — 428 mm of rain against a typical 670 mm a year.
+      * The top 7 cm of soil are running the lowest since 2018 for the season —
+        and that is the water reserve grass draws on first.
+      * Evaporative demand outran rainfall by 28 mm over the period — the
+        sward has been living off stored soil water.
+
+Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/); the only
+dependencies are pandas, numpy and requests.
 
 First run for a point: two HTTP requests, a few seconds. After that the record
-is cached under `data/weatherman/<lat>_<lon>_era5_daily.csv` and re-runs on the same
+is cached under `data/<lat>_<lon>_era5_daily.csv` and re-runs on the same
 day are fully offline; on later days only the trailing days are topped up.
+Each new point downloads the full daily record since `--since`, and Open-Meteo's
+free tier has per-minute and hourly limits — a dozen or so new points in quick
+succession will hit them. Weatherman then stops with the reason and caches
+nothing; cached points keep working.
 
 ## How it works
 
 Three files, one per stage:
 
 1. **`fetch.py`** — daily weather for the point since `--since` (default
-   1990), from the same Open-Meteo ERA5 archive that `src/weather` uses, plus
+   1990), from the Open-Meteo ERA5 archive, plus
    the forecast endpoint's `past_days` to bridge the archive's ~week of lag up
    to yesterday. No API key. Variables are the grass-growth set: rainfall,
    FAO reference evapotranspiration, 0–7 cm soil moisture, mean temperature.
@@ -40,8 +50,7 @@ Three files, one per stage:
    This is what lets a sentence name its season: "the driest October since
    1997" rather than "the driest 31-day window ending 31 Oct". Season-matching is the whole trick:
    every November beats every July for soil moisture, so an unmatched
-   comparison would mostly re-derive the calendar (same argument as
-   `src/weather/post_cut_anomalies.py`). Per metric it keeps the value, the
+   comparison would mostly re-derive the calendar. Per metric it keeps the value, the
    seasonal median, a midrank percentile, a z-score, and the most recent year
    that was at least as extreme — which is what "driest since 2018" means.
    Derived metrics: water balance (rain − ET0), growing degree days
@@ -148,5 +157,5 @@ encodes geography — rain shadows and elevation — rather than news. The
 temporal, season-matched comparison was chosen because "driest 8 weeks here
 since 2003" is the kind of fact that changes week to week. A spatial mode
 could be added as a fourth selector later: fetch a ring of points around the
-target (the batched request pattern in `src/weather/fetch_weather.py` makes
+target (Open-Meteo accepts several coordinates in one request, which makes
 that cheap) and report the point's rank within its neighbourhood.
